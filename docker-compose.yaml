@@ -1,6 +1,6 @@
 services:
   sis:
-    # Keep this image tag identical to Makefile's DOCKER_IMAGE:VERSION, so
+    # Keep this image tag identical to Makefile's IMAGE:VERSION, so
     # `make docker-build && make restart` runs the image you just built.
     # Without this, compose silently falls back to its own project-named
     # image (sis-sis) and `make docker-build` builds a different one.
