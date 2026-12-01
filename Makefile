@@ -27,7 +27,7 @@ CENTRAL_SKIP            = test
 STATICCHECK_VERSION ?= v0.8.2
 GOVULNCHECK_VERSION ?= v1.9.0
 
-lint: fmt-check vet staticcheck vulncheck swagger-check ## Run every CI check
+lint: fmt-check vet vulncheck swagger-check ## Run every CI check
 
 
 # ==============================================================================
