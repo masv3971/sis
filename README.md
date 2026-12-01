@@ -521,8 +521,9 @@ reproduces locally with the same command:
 | `web` | `make web-ci` | `npm ci` from the lockfile, as the Dockerfile does |
 | `docker-build` | `make docker-build` | built, never pushed |
 
-staticcheck and govulncheck run pinned through `go run pkg@version`
-(`STATICCHECK_VERSION`, `GOVULNCHECK_VERSION` in the Makefile), so no
-separate install is needed. gosec is not in CI: its v2.29.0 release cannot
-load Go 1.27 packages. `make gosec` still runs an installed gosec; suppress
-a finding with `// #nosec G<nnn> -- reason`.
+Run `make tools-install` once: it installs staticcheck and govulncheck at the
+versions pinned in the Makefile (`STATICCHECK_VERSION`, `GOVULNCHECK_VERSION`),
+plus gosec, gofumpt, deadcode and pinact. gosec is not in CI: its v2.29.0
+release cannot load Go 1.27 packages. `make gosec` still runs an installed
+gosec; suppress a finding with `// #nosec G<nnn> -- reason`. `make formatting`
+formats with gofumpt. `make docker-release` tags and pushes a release.
