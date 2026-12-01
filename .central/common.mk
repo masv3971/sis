@@ -59,11 +59,22 @@ _SUBMAKE := $(MAKE)
 # The docker preflights read make's database with -qp, so no recipe runs. make -n would still
 # run recipes that start with + or contain $(MAKE).
 
-.PHONY: release docker-release _release release-prod release-demo _promote get_release-tag gh-install gh-auth central-sync-install \
+_CENTRAL_MK := $(lastword $(MAKEFILE_LIST))
+
+# Empty only while no target is defined above the include line, so a project's own default goal wins.
+ifeq ($(.DEFAULT_GOAL),)
+.DEFAULT_GOAL := central-help
+endif
+
+.PHONY: central-help release docker-release _release release-prod release-demo _promote get_release-tag gh-install gh-auth central-sync-install \
 	formatting lint security vulncheck test update tools-install \
 	gosec staticcheck deadcode go-formatting go-lint go-security go-vulncheck go-deadcode go-test go-update go-tools-install \
 	python-formatting python-lint python-security python-vulncheck python-test python-update python-tools-install \
 	_pinact-check update-actions pinact-install
+
+# Opt-in blocks that are off add their targets to _HELP_HIDE. Only descriptions from this file are hidden, so a project's own targets of the same name stay listed.
+central-help: ## List the available targets
+	@awk -F ':.*## ' -v hide="$(_HELP_HIDE)" -v central="$(_CENTRAL_MK)" 'BEGIN { n = split(hide, a, " "); for (i = 1; i <= n; i++) skip[a[i]] = 1 } /^[a-zA-Z0-9_-]+:.*## / { if (FILENAME == central && skip[$$1]) next; printf "%-20s %s\n", $$1, $$2 }' $(MAKEFILE_LIST) | sort
 
 # Installs the latest central-sync.sh release asset into $(CENTRAL_SYNC_BIN), with sudo if needed.
 central-sync-install:
@@ -127,6 +138,7 @@ _release:
 				{ echo "Error: docker-release needs a $$t target in this Makefile"; exit 1; }; \
 		done; \
 	fi; \
+	git fetch --tags --quiet origin || true; \
 	LATEST=$$(git tag -l "v*" --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$$' | head -n1); \
 	LATEST=$${LATEST:-v0.0.0}; \
 	if [ "$$LATEST" != v0.0.0 ] && [ -z "$$(git ls-remote --tags origin "refs/tags/$$LATEST")" ]; then \
@@ -242,10 +254,10 @@ docker-build: _check-reserved-tag ## Build $(IMAGE):$(VERSION)
 	$(need-docker)
 	docker build --tag "$(IMAGE):$(VERSION)" --file "$(DOCKERFILE)" $(DOCKER_BUILD_ARGS) "$(DOCKER_CONTEXT)"
 
-docker-push: _check-reserved-tag ## Push $(IMAGE):$(VERSION); :latest needs FORCE=true
+docker-push: _check-reserved-tag ## Push $(IMAGE):$(VERSION); :latest only through release-prod
 	$(need-docker)
-	@if [ "$(VERSION)" = "latest" ] && [ "$(FORCE)" != "true" ] && [ -z "$(_RELEASE_MODE)" ]; then \
-		echo "Error: refusing to push $(IMAGE):$(VERSION). Set VERSION=vX.Y.Z or pass FORCE=true to override."; exit 1; \
+	@if [ "$(VERSION)" = "latest" ] && [ -z "$(_RELEASE_MODE)" ]; then \
+		echo "Error: refusing to push $(IMAGE):$(VERSION). Use 'make release-prod' to publish it."; exit 1; \
 	fi
 	docker push "$(IMAGE):$(VERSION)"
 
@@ -257,6 +269,8 @@ docker-tag: _check-reserved-tag ## Tag $(IMAGE):$(VERSION) as $(IMAGE):$(NEWTAG)
 docker-pull: _check-reserved-tag ## Pull $(IMAGE):$(VERSION)
 	$(need-docker)
 	docker pull "$(IMAGE):$(VERSION)"
+else
+_HELP_HIDE += docker-build docker-push docker-tag docker-pull
 endif
 
 # Opt-in: nothing below exists unless the repo sets COMPOSE_FILES above the include line.
@@ -279,6 +293,8 @@ stop: ## Stop and remove the compose containers
 restart: ## Run stop, then start
 	+@$(_SUBMAKE) --no-print-directory -f $(firstword $(MAKEFILE_LIST)) stop
 	+@$(_SUBMAKE) --no-print-directory -f $(firstword $(MAKEFILE_LIST)) start
+else
+_HELP_HIDE += start stop restart
 endif
 
 # Tooling. formatting, lint, security, vulncheck, update and tools-install run the matching
